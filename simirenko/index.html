@@ -52,7 +52,7 @@ const clampPlan=(x,a,b)=>Math.max(a,Math.min(b,x));
 let planQuery="",planFilter="all",planFocus="";
 function planTemplate(){
  const items=[["wall","Стена",80,105,260,11,0],["wall","Стена",80,105,255,11,90],["wall","Стена",455,125,395,11,0],["wall","Стена",922,25,570,11,90],["wall","Стена",80,450,235,11,90],["wall","Стена",80,690,410,11,0],["wall","Стена",630,670,250,11,0],["wall","Стена",910,590,100,11,90],["door","Дверь 1",190,105,90,12,0],["door","Дверь 2",345,90,90,12,0],["door","Дверь 3",90,370,90,12,0],["door","Дверь 4",530,685,90,12,0],["rack","Стеллаж",90,195,50,135,0],["table","Стол 1",310,205,135,125,0],["table","Стол 2",335,375,165,150,0],["table","Стол 3",90,475,90,90,0],["table","Длинный стол",90,590,400,110,0],["laser","Лазер 1",730,130,165,165,0],["laser","Лазер 2",720,390,185,170,0]];
- return {version:2,w:1000,h:790,objects:items.map(([type,name,x,y,w,h,angle],i)=>({id:"template-"+i,type,name,x,y,w,h,angle,group:"",note:""}))};
+ return roomStraighten({version:2,w:1000,h:790,objects:items.map(([type,name,x,y,w,h,angle],i)=>({id:"template-"+i,type,name,x,y,w,h,angle,group:"",note:""}))});
 }
 function planNorm(s){return String(s??"").toLowerCase().replace(/ё/g,"е").trim()}
 function planMatchGroup(g,q){return !q||planNorm(g+" "+gn(g)+" Симиренко").includes(q)||P.some(p=>p.g===g&&planNorm([p.id,p.n,p.l,p.w,M[p.m],p.l+"×"+p.w].join(" ")).includes(q))||roomData().objects.some(o=>o.group===g&&planNorm(o.name+" "+o.note).includes(q))}
@@ -68,14 +68,51 @@ function planSearchUI(){return "<section class='panel plan-search'><h2>Найт�
 function planLocate(id){const o=roomData().objects.find(x=>x.id===id);if(!o)return;planFocus=id;roomSelected=id;planPaint();planUpdateProps();const el=$("planCanvas");if(el)el.scrollIntoView({block:"center",behavior:"smooth"})}
 function planRefreshSearch(){planPaint();const el=$("planRoster");if(el)el.innerHTML=planRoster();const h=$("planSearchHint");if(h)h.textContent=planQuery?"Совпадения подсвечены на плане":"Выберите карточку ниже или найдите деталь по номеру."}
 
+
+/* Straight, closed perimeter with deliberate door openings. All coordinates
+   refer to the same floor; the machines and markers remain inside. */
+function roomPerimeter(w,h){
+ const t=12,door=Math.min(90,w*.12,h*.17),objs=[];
+ const add=(id,type,name,x,y,len,angle,depth=t)=>objs.push({id:"straight-"+id,type,name,x,y,w:len,h:depth,angle,group:"",note:"",height:70});
+ // Back: two door openings. Right: one continuous window wall.
+ const d1=w*.19,d2=w*.36;
+ add("back1","wall","Задняя стена",0,0,d1,0);
+ add("back2","wall","Задняя стена",d1+door,0,d2-d1-door,0);
+ add("back3","wall","Задняя стена",d2+door,0,w-d2-door,0);
+ add("right","wall","Стена с окном",w,0,h,90);
+ // Left and front: one door opening apiece.
+ const d3=h*.45,d4=w*.53;
+ add("left1","wall","Левая стена",t,t,d3-t,90);
+ add("left2","wall","Левая стена",t,d3+door,h-d3-door,90);
+ add("front1","wall","Передняя стена",t,h-t,d4-t,0);
+ add("front2","wall","Передняя стена",d4+door,h-t,w-d4-door,0);
+ add("door1","door","Дверь 1",d1,t,door,0);
+ add("door2","door","Дверь 2",d2,t,door,0);
+ add("door3","door","Дверь 3",t,d3+door,door,-90);
+ add("door4","door","Дверь 4",d4+door,h-t,door,180);
+ return objs.filter(o=>o.w>1);
+}
+function roomStraighten(r){
+ const keep=r.objects.filter(o=>o.group||!["wall","door"].includes(o.type));
+ // Existing placements and inventory are retained, including order coordinates.
+ // Non-order fixtures are not moved unless an edge crosses the new perimeter.
+ for(const o of keep){
+ if(!o.group&&["laser","table","rack"].includes(o.type)){
+  const a=(o.angle||0)*Math.PI/180,pts=[[0,0],[o.w,0],[0,o.h],[o.w,o.h]].map(([x,y])=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]);
+  const minX=Math.min(...pts.map(p=>p[0])),maxX=Math.max(...pts.map(p=>p[0])),minY=Math.min(...pts.map(p=>p[1])),maxY=Math.max(...pts.map(p=>p[1]));
+  o.x=clampPlan(o.x,16-minX,Math.max(16-minX,r.w-16-maxX));o.y=clampPlan(o.y,16-minY,Math.max(16-minY,r.h-16-maxY));
+ }}
+ r.objects=[...roomPerimeter(r.w,r.h),...keep];r.perimeterRevision=1;return r;
+}
+
 function roomClean(raw){
- if(!raw)return planTemplate();
+ if(!raw)return roomStraighten(planTemplate());
  const r={version:2,w:clampPlan(Number(raw?.w)||1000,300,3000),h:clampPlan(Number(raw?.h)||700,250,3000),objects:[]};
  if(Array.isArray(raw?.objects)){const seen=new Set();for(const o of raw.objects.slice(0,250)){if(!o||!Object.hasOwn(planTypes,o.type)||typeof o.id!=="string"||seen.has(o.id))continue;seen.add(o.id);const t=planTypes[o.type];r.objects.push({id:o.id.slice(0,100),type:o.type,name:String(o.name||t[0]).slice(0,80),x:clampPlan(Number(o.x)||0,0,r.w),y:clampPlan(Number(o.y)||0,0,r.h),w:clampPlan(Number(o.w)||t[2],5,3000),h:clampPlan(Number(o.h)||t[3],5,3000),angle:((Number(o.angle)||0)%360+360)%360,group:groups.includes(o.group)?o.group:"",note:String(o.note||"").slice(0,250),height:clampPlan(Number(o.height)||70,15,350)})}}
  else if(raw?.spots){for(const [id,p] of Object.entries(raw.spots)){if(!Number.isFinite(p?.x)||!Number.isFinite(p?.y))continue;const g=groups.includes(id)?id:"";r.objects.push({id:"old-"+id,type:g?"module":"zone",name:g?gn(g):String(raw.extras?.[id]||id),x:70+p.x*100,y:70+p.y*90,w:75,h:55,angle:0,group:g,note:""})}}
- return r;
+ r.perimeterRevision=raw?.perimeterRevision===1?1:0;return r.perimeterRevision===1?r:roomStraighten(r);
 }
-function roomData(){if(state.room?.version!==2){state.room=roomClean(state.room);save()}return state.room}
+function roomData(){if(state.room?.version!==2||state.room?.perimeterRevision!==1){state.room=roomClean(state.room);save()}return state.room}
 function planSelected(){return roomData().objects.find(o=>o.id===roomSelected)}
 function planId(){return "p-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)}
 function planSnap(v){return Math.round(v/5)*5}
@@ -112,7 +149,7 @@ function planPointerUp(){if(roomDraft){const {start:a,end:b}=roomDraft;roomDraft
 document.addEventListener("input",e=>{if(tab==="room"&&e.target.id==="planQuery"){planQuery=e.target.value;planFocus="";planRefreshSearch()}});
 document.addEventListener("pointerdown",planPointerDown);document.addEventListener("pointermove",planPointerMove);document.addEventListener("pointerup",planPointerUp);document.addEventListener("pointercancel",planPointerUp);
 document.addEventListener("click",e=>{if(tab!=="room")return;const b=e.target.closest("button");if(!b)return;const d=b.dataset,r=roomData(),o=planSelected();
- if(d.planFilter){planFilter=d.planFilter;render()}else if(d.planLocate){planLocate(d.planLocate)}else if(d.planMode){roomMode=d.planMode;roomSelected="";roomTool="select";render()}else if(d.planTool){roomTool=d.planTool;roomSelected="";render()}else if(d.planOpen){planOpen(d.planOpen)}else if(d.planAddGroup){roomMode="edit";const g=d.planAddGroup,old=r.objects.find(x=>x.group===g);if(old){roomSelected=old.id;roomTool="select";render();$("planCanvas").scrollIntoView({block:"center",behavior:"smooth"})}else{planAdd("module",{x:r.w/2,y:r.h/2},g);$("planCanvas").scrollIntoView({block:"center",behavior:"smooth"})}}else if(d.planAction){switch(d.planAction){case "rotate":if(o)o.angle=(o.angle+90)%360;break;case "duplicate":if(o){const n={...o,id:planId(),x:clampPlan(o.x+25,0,r.w),y:clampPlan(o.y+25,0,r.h)};r.objects.push(n);roomSelected=n.id}break;case "delete":if(o){r.objects=r.objects.filter(x=>x.id!==o.id);roomSelected=""}break;case "resize":r.w=clampPlan(Number($("planW").value)||r.w,300,3000);r.h=clampPlan(Number($("planH").value)||r.h,250,3000);r.objects.forEach(x=>{x.x=Math.min(x.x,r.w);x.y=Math.min(x.y,r.h)});break;case "zoomin":roomZoom=Math.min(3,roomZoom+.25);break;case "zoomout":roomZoom=Math.max(1,roomZoom-.25);break;case "zoomreset":roomZoom=1;break;case "template":if(!confirm("Заменить только стены и мебель макетом со скриншота? Размещённые заказы и модули сохранятся."))return;{const t=planTemplate();const keep=r.objects.filter(x=>x.group||["zone","module"].includes(x.type));state.room={...t,w:Math.max(t.w,r.w),h:Math.max(t.h,r.h),objects:[...t.objects,...keep]};roomSelected="";planFocus="";}break;default:return}save();render()}});
+ if(d.planFilter){planFilter=d.planFilter;render()}else if(d.planLocate){planLocate(d.planLocate)}else if(d.planMode){roomMode=d.planMode;roomSelected="";roomTool="select";render()}else if(d.planTool){roomTool=d.planTool;roomSelected="";render()}else if(d.planOpen){planOpen(d.planOpen)}else if(d.planAddGroup){roomMode="edit";const g=d.planAddGroup,old=r.objects.find(x=>x.group===g);if(old){roomSelected=old.id;roomTool="select";render();$("planCanvas").scrollIntoView({block:"center",behavior:"smooth"})}else{planAdd("module",{x:r.w/2,y:r.h/2},g);$("planCanvas").scrollIntoView({block:"center",behavior:"smooth"})}}else if(d.planAction){switch(d.planAction){case "rotate":if(o)o.angle=(o.angle+90)%360;break;case "duplicate":if(o){const n={...o,id:planId(),x:clampPlan(o.x+25,0,r.w),y:clampPlan(o.y+25,0,r.h)};r.objects.push(n);roomSelected=n.id}break;case "delete":if(o){r.objects=r.objects.filter(x=>x.id!==o.id);roomSelected=""}break;case "resize":r.w=clampPlan(Number($("planW").value)||r.w,300,3000);r.h=clampPlan(Number($("planH").value)||r.h,250,3000);r.objects.forEach(x=>{x.x=Math.min(x.x,r.w);x.y=Math.min(x.y,r.h)});roomStraighten(r);break;case "zoomin":roomZoom=Math.min(3,roomZoom+.25);break;case "zoomout":roomZoom=Math.max(1,roomZoom-.25);break;case "zoomreset":roomZoom=1;break;case "template":if(!confirm("Заменить только стены и мебель макетом со скриншота? Размещённые заказы и модули сохранятся."))return;{const t=planTemplate();const keep=r.objects.filter(x=>x.group||["zone","module"].includes(x.type));state.room=roomStraighten({...t,w:Math.max(t.w,r.w),h:Math.max(t.h,r.h),objects:[...t.objects,...keep]});roomSelected="";planFocus="";}break;default:return}save();render()}});
 document.addEventListener("change",e=>{if(tab!=="room")return;const k=e.target.dataset.planProp,o=planSelected();if(!k||!o)return;const v=e.target.value;if(k==="name"||k==="note")o[k]=v.slice(0,k==="note"?250:80);else if(k==="group")o.group=groups.includes(v)?v:"";else if(k==="angle")o.angle=((Number(v)||0)%360+360)%360;else if(k==="w"||k==="h")o[k]=clampPlan(Number(v)||5,5,3000);save();planPaint();planUpdateProps()});
 document.addEventListener("keydown",e=>{if(tab!=="room"||!e.target.closest("[data-plan-id]")||!["Enter"," "].includes(e.key))return;e.preventDefault();const id=e.target.closest("[data-plan-id]").dataset.planId,o=roomData().objects.find(x=>x.id===id);if(!o)return;if(roomMode==="view"&&o.group)planOpen(o.group);else{roomSelected=id;planPaint();planUpdateProps()}});
 
@@ -152,7 +189,7 @@ function workObject(o){
  const prism=(z0,z1,t,f,g,k="#46515a",x=0,y=0,ww=w,hh=h)=>workPrism(o,z0,z1,t,f,g,k,x,y,ww,hh);
  const finish=()=>s+"</g>";
  if(o.type==="door"&&!marker){const p=workLocal(o,0,0),a=workLocal(o,w,0),b=workLocal(o,0,w);s+=workLine(p,a,"#e1ba7e",4)+workLine(p,b,"#e1ba7e",2);let arc=[];for(let i=0;i<=12;i++){const t=i*Math.PI/24;arc.push(workLocal(o,w*Math.cos(t),w*Math.sin(t)))}s+="<polyline points='"+workPts(arc)+"' fill='none' stroke='#e1ba7e' stroke-width='2'/>";if(!workFlat){s+=prism(0,125,"#a55d32","#86502d","#c17b44","#68482c",0,0,6,9)+prism(0,125,"#a55d32","#86502d","#c17b44","#68482c",w-6,0,6,9)+prism(120,126,"#bb774b","#8c502c","#a4633c","#68482c",0,0,w,9)}return finish()}
- if(o.type==="wall"&&!marker){const z=workWallHeight(o);s+=prism(0,z,"#e7e4dc","#c5c6bf","#d9dbd1","#777f7b");if(!workFlat&&z>100){for(let zz=13;zz<z;zz+=15){s+=workLine(workLocal(o,0,h,zz),workLocal(o,w,h,zz),"#9ca49d",.7);for(let xx=(Math.round(zz/15)%2)*17+8;xx<w;xx+=34)s+=workLine(workLocal(o,xx,h,zz),workLocal(o,xx,h,Math.min(z,zz+15)),"#a5aaa4",.55)}if(w>300){const x=w*.31,ww=w*.45;for(const yy of [-1,h+1]){s+=workPoly([workLocal(o,x,yy,55),workLocal(o,x+ww,yy,55),workLocal(o,x+ww,yy,130),workLocal(o,x,yy,130)],"#9bc6d7","#ece7da",4);s+=workLine(workLocal(o,x+ww/2,yy,55),workLocal(o,x+ww/2,yy,130),"#e9e9e1",4)}}}return finish()}
+ if(o.type==="wall"&&!marker){const z=workWallHeight(o);s+=prism(0,z,"#e7e4dc","#c5c6bf","#d9dbd1","#777f7b");if(!workFlat&&z>100){for(let zz=13;zz<z;zz+=15){s+=workLine(workLocal(o,0,h,zz),workLocal(o,w,h,zz),"#9ca49d",.7);for(let xx=(Math.round(zz/15)%2)*17+8;xx<w;xx+=34)s+=workLine(workLocal(o,xx,h,zz),workLocal(o,xx,h,Math.min(z,zz+15)),"#a5aaa4",.55)}if(o.id==="straight-right"||o.name==="Стена с окном"){const x=w*.16,ww=w*.68;for(const yy of [-1,h+1]){s+=workPoly([workLocal(o,x,yy,55),workLocal(o,x+ww,yy,55),workLocal(o,x+ww,yy,130),workLocal(o,x,yy,130)],"#9bc6d7","#ece7da",4);s+=workLine(workLocal(o,x+ww/2,yy,55),workLocal(o,x+ww/2,yy,130),"#e9e9e1",4)}}}return finish()}
  if(marker){const z=workFlat?0:(o.height||70),done=o.group&&gDone(o.group),edge=done?"#81f1a8":sel?"#ffe290":"#b9a17c";if(!workFlat){for(const yy of [0,h*.78])s+=prism(0,8,"#a88553","#785c38","#916c3f","#59482f",0,yy,w,h*.15);for(let i=0;i<6;i++)s+=prism(8+(z-8)*i/6,8+(z-8)*(i+1)/6,"#e6d3ad","#ae9674","#c5ad87",edge,2,2,w-4,h-4)}else{s+=prism(0,0,"#e1cba5","#a88a60","#b89d75",edge)}
  const p=workLocal(o,w/2,h/2,z);if(!workCapture)s+="<rect x='"+(p.x-34)+"' y='"+(p.y-19)+"' width='68' height='38' rx='8' fill='#17232d' stroke='"+(done?"#74e6a3":sel?"#ffe290":"#e6d3ad")+"' stroke-width='2'/>";s+=workText(p,o.group||o.name.slice(0,8),22);return finish()}
  if(o.type==="table"){const z=workFlat?0:64;if(!workFlat){const k=Math.min(9,w/4,h/4);for(const [x,y] of [[0,0],[w-k,0],[0,h-k],[w-k,h-k]])s+=prism(0,z-5,"#798b8d","#435458","#627479","#344548",x,y,k,k);s+=prism(16,21,"#929b96","#6e7875","#7d8884","#525d58",5,5,w-10,h-10)}
@@ -170,7 +207,7 @@ function workWallHeight(o){
  // stay at a fixed low height, regardless of camera position.
  const r=roomData(),a=(o.angle||0)*Math.PI/180;
  const mx=o.x+o.w*Math.cos(a)/2-o.h*Math.sin(a)/2,my=o.y+o.w*Math.sin(a)/2+o.h*Math.cos(a)/2;
- return mx>r.w*.78&&o.w>270?150:28;
+ return o.id==="straight-right"||o.name==="Стена с окном"?155:28;
 }
 function workRGBA(s){
  if(s==="url(#workFloor)")s="#717a78";
