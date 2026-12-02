@@ -180,11 +180,11 @@ function workRGBA(s){
 }
 function workFace(p,fill,stroke,sw){
  if(!workCapture||p.length<3||p.some(v=>!Number.isFinite(v.d)))return;
- const color=workRGBA(fill),id=workCapture.id||"",bias=color[3]<1?.5:0;
+ const color=workRGBA(fill),id=workCapture.id||"",o=id&&workObjectById(id),layer=workFlat?(o?(workMarker(o)?100:o.type==="wall"||o.type==="door"?20:30):color[3]<1?5:0):0,bias=layer+(color[3]<1?.5:0);
  for(let i=1;i<p.length-1;i++)workCapture.faces.push({p:[p[0],p[i],p[i+1]],color,id,bias});
- if(stroke&&sw!==0&&id)for(let i=0;i<p.length;i++)workEdge(p[i],p[(i+1)%p.length],stroke,sw,.16);
+ if(stroke&&sw!==0&&id)for(let i=0;i<p.length;i++)workEdge(p[i],p[(i+1)%p.length],stroke,sw,.16+layer);
 }
-function workEdge(a,b,color,sw,bias=.4){if(workCapture&&Number.isFinite(a.d)&&Number.isFinite(b.d))workCapture.lines.push({p:[a,b],color:workRGBA(color),bias})}
+function workEdge(a,b,color,sw,bias=.4){if(workCapture&&Number.isFinite(a.d)&&Number.isFinite(b.d)){const o=workCapture.id&&workObjectById(workCapture.id);if(workFlat&&o&&bias===.4)bias+=workMarker(o)?100:o.type==="wall"||o.type==="door"?20:30;workCapture.lines.push({p:[a,b],color:workRGBA(color),bias})}}
 function workBuildGeometry(){
  const g={faces:[],lines:[],labels:[],id:""};workCapture=g;try{workScene()}finally{workCapture=null}workGeometry=g;return g;
 }
@@ -213,10 +213,10 @@ function workLabelsHTML(g){
  for(const l of g.labels){
   const o=l.id&&workObjectById(l.id);
   if(o&&workMarker(o)){
-   const near=workNearest(l.p,g);if(near.id!==o.id&&near.depth>(l.p.d||0)+4)continue;
+   const near=workNearest(l.p,g);if(near.id!==o.id&&near.depth>(l.p.d||0)+(workFlat?100:0)+4)continue;
    const done=o.group&&gDone(o.group),stroke=workHighlight===o.id?"#ffdb7d":done?"#91e8b3":"#f2dcb2";
-   s+="<g data-work-object='"+esc(o.id)+"' pointer-events='none'><rect x='"+(l.p.x-27)+"' y='"+(l.p.y-16)+"' width='54' height='32' rx='8' fill='#17232d' stroke='"+stroke+"' stroke-width='2'/>"+workText(l.p,l.t,20)+"</g>";
-  }else if(!o){s+=workText(l.p,l.t,17,"#d4ffdb",700)}
+   s+="<g data-work-object='"+esc(o.id)+"' pointer-events='auto'><rect x='"+(l.p.x-27)+"' y='"+(l.p.y-16)+"' width='54' height='32' rx='8' fill='#17232d' stroke='"+stroke+"' stroke-width='2'/>"+workText(l.p,l.t,20)+"</g>";
+  }else if(!o){const near=workNearest(l.p,g);if(!near.id)s+=workText(l.p,l.t,17,"#d4ffdb",700)}
   else{const near=workNearest(l.p,g);if(near.id===o.id||near.depth<=(l.p.d||0)+4)s+=workText(l.p,l.t,15,"#f7fafc",600)}
  }
  if(workSheet?.kind==="pick"&&workSheet.point){const p=workProject(workSheet.point.x,workSheet.point.y);s+="<circle cx='"+p.x+"' cy='"+p.y+"' r='15' stroke='#a9ffca' fill='#50e68a55' stroke-width='3' pointer-events='none'/>"}
