@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "entrypoint": "TELEGRAM_EDITOR.md",
+  "scope": "Telegram Rich Messages, Telegraph, publishing and forwarding",
+  "reviewed_on": "2026-12-13",
+  "routing": "Read only the topic files relevant to the request; check android-evidence separately before claiming live support.",
+  "topics": [
+    {
+      "id": "send-workflow",
+      "path": "telegram-editor/send-workflow.md",
+      "summary": "Как отправить или переслать статью, API и лимиты",
+      "tags": [
+        "sendRichMessage",
+        "InputRichMessage",
+        "protect_content",
+        "forwardMessage",
+        "copyMessage",
+        "editMessageText",
+        "Premium",
+        "429"
+      ]
+    },
+    {
+      "id": "format-navigation",
+      "path": "telegram-editor/formatting-and-navigation.md",
+      "summary": "Раскрывающиеся блоки, типографика, ссылки, якоря и кнопки",
+      "tags": [
+        "details",
+        "summary",
+        "expandable_blockquote",
+        "tg-spoiler",
+        "h1",
+        "fonts",
+        "buttons",
+        "anchors",
+        "copy_text"
+      ]
+    },
+    {
+      "id": "media-emoji",
+      "path": "telegram-editor/media-and-custom-emoji.md",
+      "summary": "Фото, GIF, MP4, файлы и анимированные эмодзи",
+      "tags": [
+        "photo",
+        "video",
+        "animation",
+        "tg-slideshow",
+        "tg-collage",
+        "media",
+        "attach",
+        "file_id",
+        "custom_emoji",
+        "Fragment"
+      ]
+    },
+    {
+      "id": "telegraph",
+      "path": "telegram-editor/telegraph-and-instant-view.md",
+      "summary": "Публичные инструкции, API Telegraph и Instant View",
+      "tags": [
+        "Telegraph",
+        "Instant View",
+        "createPage",
+        "editPage",
+        "Node",
+        "link preview"
+      ]
+    },
+    {
+      "id": "design-patterns",
+      "path": "telegram-editor/design-patterns.md",
+      "summary": "Композиция, редактор Android и публичные референсы",
+      "tags": [
+        "design",
+        "mobile",
+        "Android",
+        "editor",
+        "FAQ",
+        "examples"
+      ]
+    },
+    {
+      "id": "client-qa",
+      "path": "telegram-editor/client-qa.md",
+      "summary": "Как проверять внешний вид и пересылку",
+      "tags": [
+        "QA",
+        "Android",
+        "render",
+        "forward",
+        "client"
+      ]
+    },
+    {
+      "id": "android-evidence",
+      "path": "ANDROID_VALIDATION.md",
+      "summary": "Что действительно проверили на Android",
+      "tags": [
+        "verified",
+        "evidence",
+        "Telegram bot",
+        "forwarding"
+      ]
+    },
+    {
+      "id": "verified-html",
+      "path": "examples/telegram-rich-lab.html",
+      "summary": "Точный HTML проверенного поста",
+      "tags": [
+        "HTML",
+        "template",
+        "details",
+        "demo"
+      ]
+    }
+  ]
+}
