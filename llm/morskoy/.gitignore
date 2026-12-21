@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+bot/private/
+bot/state/
+bot/vendor/
+__pycache__/
+*.pyc
+*.sqlite3*
+*.dpapi
+*.log
